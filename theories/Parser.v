@@ -316,13 +316,15 @@ Definition resolveContentLength (fs : list (field_line id))
 
 Definition parseBody (fs : list (field_line id))
   : parser (list (field_line id) * option message_body) :=
-  match findField "Transfer-Encoding" fs with
-  | Some te =>
+  match findField "Transfer-Encoding" fs, findFields "Content-Length" fs with
+  | Some _, _ :: _ =>
+    raise $ Some "Transfer-Encoding and Content-Length cannot both be present."
+  | Some te, [] =>
     if fold (String ∘ tolower) "" (te : field_value) =? "chunked"
     then pair fs ∘ Some <$> parseChunkedBody
     else raise $ Some $ "Unknown transfer encoding "
                ++ to_string (te : field_value)
-  | None =>
+  | None, _ =>
     match resolveContentLength fs with
     | inl err => raise (Some err)
     | inr (fs', None) => ret (fs', None)
@@ -341,20 +343,23 @@ Definition parseRequest : parser (http_request id) :=
   '(f', b) <- parseBody f;;
   ret (Request l f' b).
 
+(** https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3 *)
+Definition isNoBodyStatus (c : status_code) : bool :=
+  (((100 <=? c) &&& (c <? 200)) ||| (c =? 204) ||| (c =? 304))%N.
+
+Definition dropFramingFields (fs : list (field_line id)) : list (field_line id) :=
+  List.filter (fun f => negb (isFieldName "Content-Length" f |||
+                              isFieldName "Transfer-Encoding" f)) fs.
+
 Definition parseResponse : parser (http_response id) :=
   l <- parseStatusLine;;
   parseCRLF;;
   f <- parseFieldLines;;
   parseCRLF;;
   '(f', b) <-
-  match status__code l with
-  | 204 | 304 =>
-    match resolveContentLength f with
-    | inl err => raise (Some err)
-    | inr (f', _) => ret (f', None)
-    end
-  | _ => parseBody f
-  end;;
+    (if isNoBodyStatus (status__code l)
+     then ret (dropFramingFields f, None)
+     else parseBody f);;
   ret (Response l f' b).
 
 Definition parseJres : parser IR :=
