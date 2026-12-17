@@ -54,8 +54,8 @@ supported_coq_versions:
   text: 8.14 or later
   opam: '{ >= "8.14~" }'
 tested_coq_opam_versions:
-  - version: '8.14'
-  - version: '8.15'
+  - version: '8.14-ocaml-4.13-flambda'
+  - version: '8.15-ocaml-4.13-flambda'
   - version: '8.16'
   - version: '8.17'
   - version: '8.18'
