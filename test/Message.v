@@ -50,6 +50,68 @@ Example response1 : http_response id :=
 Goal parse_print_response_spec response1.
 Proof. reflexivity. Qed.
 
+(** RFC 9110 Section 8.6 / RFC 9112 Section 6.3: conflicting or invalid Content-Length rejected *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0"
+                            ++ CRLF ++ "Content-Length: 44"
+                            ++ CRLF ++ CRLF ++ "body")
+     = inl (Some "Conflicting Content-Length.").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0"
+                            ++ CRLF ++ "content-length: invalid"
+                            ++ CRLF ++ CRLF)
+     = inl (Some "Content-Length not a number.").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0, 44"
+                            ++ CRLF ++ CRLF ++ "body")
+     = inl (Some "Conflicting Content-Length.").
+Proof. reflexivity. Qed.
+
+(** RFC 9110 Section 8.6 / RFC 9112 Section 6.3 Rule 5: identical duplicate/list Content-Length normalized to a single decimal field *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "ETag: tag-foo"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF ++ "hello world")
+     = inr (Response (Status (Version 1 1) 200 (Some "OK"))
+                     [Field "ETag" "tag-foo";
+                     Field "Content-Length" "5"]
+                     (Some "hello"), " world").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 5, 5"
+                            ++ CRLF ++ CRLF ++ "hello world")
+     = inr (Response (Status (Version 1 1) 200 (Some "OK"))
+                     [Field "Content-Length" "5"]
+                     (Some "hello"), " world").
+Proof. reflexivity. Qed.
+
+Goal parse parseRequest ("POST /submit HTTP/1.1"
+                           ++ CRLF ++ "Host: www.example.org"
+                           ++ CRLF ++ "content-length: 05, 5"
+                           ++ CRLF ++ CRLF ++ "hello")
+     = inr (Request
+              (RequestLine Method__POST
+                 (RequestTarget__Origin "submit" None)
+                 (Version 1 1))
+              [Field "Host" "www.example.org";
+              Field "Content-Length" "5"]
+              (Some "hello"), "").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 304 Not Modified"
+                            ++ CRLF ++ "Content-Length: 5, 5"
+                            ++ CRLF ++ CRLF)
+     = inr (Response (Status (Version 1 1) 304 (Some "Not Modified"))
+                     [Field "Content-Length" "5"]
+                     None, "").
+Proof. reflexivity. Qed.
+
 Example line1 : request_line :=
   RequestLine Method__GET (RequestTarget__Origin "index.html" None) (Version 1 1).
 
