@@ -163,6 +163,35 @@ Goal parse parseRequest ("POST /submit HTTP/1.1"
      = inl (Some "Transfer-Encoding and Content-Length cannot both be present.").
 Proof. reflexivity. Qed.
 
+(** Valid chunked Transfer-Encoding accepted; duplicate Transfer-Encoding rejected *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ CRLF
+                            ++ "5" ++ CRLF ++ "hello" ++ CRLF
+                            ++ "0" ++ CRLF ++ CRLF)
+     = inr (Response (Status (Version 1 1) 200 (Some "OK"))
+                     [Field "Transfer-Encoding" "chunked"]
+                     (Some "hello"), "").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Transfer-Encoding: identity"
+                            ++ CRLF ++ CRLF
+                            ++ "5" ++ CRLF ++ "hello" ++ CRLF
+                            ++ "0" ++ CRLF ++ CRLF)
+     = inl (Some "Multiple Transfer-Encoding fields are not supported.").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ CRLF
+                            ++ "5" ++ CRLF ++ "hello" ++ CRLF
+                            ++ "0" ++ CRLF ++ CRLF)
+     = inl (Some "Multiple Transfer-Encoding fields are not supported.").
+Proof. reflexivity. Qed.
+
 Example line1 : request_line :=
   RequestLine Method__GET (RequestTarget__Origin "index.html" None) (Version 1 1).
 
