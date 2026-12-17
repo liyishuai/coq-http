@@ -104,12 +104,63 @@ Goal parse parseRequest ("POST /submit HTTP/1.1"
               (Some "hello"), "").
 Proof. reflexivity. Qed.
 
+(** RFC 9112 Section 6.3 Rule 1 / RFC 9110 Sections 7.6.1 & 8.6:
+    1xx, 204, and 304 responses terminate at the first empty line and drop framing headers *)
 Goal parse parseResponse ("HTTP/1.1 304 Not Modified"
+                            ++ CRLF ++ "ETag: tag-foo"
                             ++ CRLF ++ "Content-Length: 5, 5"
                             ++ CRLF ++ CRLF)
      = inr (Response (Status (Version 1 1) 304 (Some "Not Modified"))
-                     [Field "Content-Length" "5"]
+                     [Field "ETag" "tag-foo"]
                      None, "").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 100 Continue"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF ++ "trailing")
+     = inr (Response (Status (Version 1 1) 100 (Some "Continue"))
+                     []
+                     None, "trailing").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 204 No Content"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF ++ "trailing")
+     = inr (Response (Status (Version 1 1) 204 (Some "No Content"))
+                     []
+                     None, "trailing").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 304 Not Modified"
+                            ++ CRLF ++ "ETag: tag-foo"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF ++ "trailing")
+     = inr (Response (Status (Version 1 1) 304 (Some "Not Modified"))
+                     [Field "ETag" "tag-foo"]
+                     None, "trailing").
+Proof. reflexivity. Qed.
+
+(** RFC 9112 Sections 6.1 / 6.2 / 6.3 Rule 3: Transfer-Encoding with Content-Length rejected *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF
+                            ++ "5" ++ CRLF ++ "hello" ++ CRLF
+                            ++ "0" ++ CRLF ++ CRLF)
+     = inl (Some "Transfer-Encoding and Content-Length cannot both be present.").
+Proof. reflexivity. Qed.
+
+Goal parse parseRequest ("POST /submit HTTP/1.1"
+                           ++ CRLF ++ "Host: www.example.org"
+                           ++ CRLF ++ "Content-Length: 5"
+                           ++ CRLF ++ "Transfer-Encoding: chunked"
+                           ++ CRLF ++ CRLF
+                           ++ "5" ++ CRLF ++ "hello" ++ CRLF
+                           ++ "0" ++ CRLF ++ CRLF)
+     = inl (Some "Transfer-Encoding and Content-Length cannot both be present.").
 Proof. reflexivity. Qed.
 
 Example line1 : request_line :=
