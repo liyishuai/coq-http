@@ -50,6 +50,46 @@ Example response1 : http_response id :=
 Goal parse_print_response_spec response1.
 Proof. reflexivity. Qed.
 
+(** RFC 9112 Section 6.3: conflicting duplicate Content-Length must be rejected *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0"
+                            ++ CRLF ++ "Content-Length: 44"
+                            ++ CRLF ++ CRLF ++ "body")
+     = inl (Some "Conflicting Content-Length.").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0"
+                            ++ CRLF ++ "content-length: invalid"
+                            ++ CRLF ++ CRLF)
+     = inl (Some "Content-Length not a number.").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 0, 44"
+                            ++ CRLF ++ CRLF ++ "body")
+     = inl (Some "Conflicting Content-Length.").
+Proof. reflexivity. Qed.
+
+(** RFC 9112 Section 6.3 Rule 5: identical duplicate Content-Length values accepted *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ "Content-Length: 5"
+                            ++ CRLF ++ CRLF ++ "hello world")
+     = inr (Response (Status (Version 1 1) 200 (Some "OK"))
+                     [Field "Content-Length" "5";
+                     Field "Content-Length" "5"]
+                     (Some "hello"), " world").
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 5, 5"
+                            ++ CRLF ++ CRLF ++ "hello world")
+     = inr (Response (Status (Version 1 1) 200 (Some "OK"))
+                     [Field "Content-Length" "5, 5"]
+                     (Some "hello"), " world").
+Proof. reflexivity. Qed.
+
 Example line1 : request_line :=
   RequestLine Method__GET (RequestTarget__Origin "index.html" None) (Version 1 1).
 

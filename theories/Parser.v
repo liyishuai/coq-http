@@ -259,6 +259,32 @@ Definition findField {exp_} (n : field_name) (fs : list (field_line exp_))
   field__value <$> find (fun f => fold (String ∘ tolower) "" (field__name f) =?
                              fold (String ∘ tolower) "" n) fs.
 
+Definition findFields {exp_} (n : field_name) (fs : list (field_line exp_))
+  : list (exp_ field_value) :=
+  let key := fold (String ∘ tolower) "" n in
+  List.map field__value
+    (List.filter (fun f => (fold (String ∘ tolower) "" (field__name f) =? key)%string) fs).
+
+Definition parseDec1 : parser N :=
+  guard isdigit peek;;
+  parseDec.
+
+Definition parseContentLengthValue : parser (list N) :=
+  parseOWS;;
+  ns <- parseCSV parseDec1;;
+  parseOWS;;
+  ret ns.
+
+Fixpoint collectContentLengths (cls : list field_value) : option (list N) :=
+  match cls with
+  | [] => Some []
+  | v :: cls' =>
+    match parse parseContentLengthValue v, collectContentLengths cls' with
+    | inr (ns, ""), Some ns' => Some (List.app ns ns')
+    | _, _ => None
+    end
+  end.
+
 Definition parseBody (fs : list (field_line id))
   : parser (option message_body) :=
   match findField "Transfer-Encoding" fs with
@@ -268,16 +294,20 @@ Definition parseBody (fs : list (field_line id))
     else raise $ Some $ "Unknown transfer encoding "
                ++ to_string (te : field_value)
   | None =>
-    match findField "Content-Length" fs with
-    | Some v =>
-      match parse parseDec v with
-      | inl _
-      | inr (_, String _ _) => raise $ Some "Content-Length not a number."
-      | inr (n, "") => Some ∘ string_of_list_ascii <$>
-                           manyN (N.to_nat n) anyToken
-      end
-    | None =>
+    let cls : list field_value := findFields "Content-Length" fs in
+    match cls with
+    | [] =>
       ret None
+    | _ :: _ =>
+      match collectContentLengths cls with
+      | Some (n :: rest) =>
+        if List.forallb (N.eqb n) rest
+        then Some ∘ string_of_list_ascii <$>
+             manyN (N.to_nat n) anyToken
+        else raise $ Some "Conflicting Content-Length."
+      | _ =>
+        raise $ Some "Content-Length not a number."
+      end
     end
   end%string.
 
