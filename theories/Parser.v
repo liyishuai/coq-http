@@ -314,17 +314,29 @@ Definition resolveContentLength (fs : list (field_line id))
     end
   end.
 
+Definition parseTransferCoding : parser string :=
+  parseOWS;;
+  t <- parseToken;;
+  parseOWS;;
+  ret (fold (String ∘ tolower) "" t).
+
 Definition parseBody (fs : list (field_line id))
   : parser (list (field_line id) * option message_body) :=
-  match findField "Transfer-Encoding" fs, findFields "Content-Length" fs with
-  | Some _, _ :: _ =>
+  match findFields "Transfer-Encoding" fs, findFields "Content-Length" fs with
+  | _ :: _, _ :: _ =>
     raise $ Some "Transfer-Encoding and Content-Length cannot both be present."
-  | Some te, [] =>
-    if fold (String ∘ tolower) "" (te : field_value) =? "chunked"
-    then pair fs ∘ Some <$> parseChunkedBody
-    else raise $ Some $ "Unknown transfer encoding "
-               ++ to_string (te : field_value)
-  | None, _ =>
+  | [te], [] =>
+    match parse parseTransferCoding te with
+    | inr (coding, "") =>
+      if (coding =? "chunked")%string
+      then pair fs ∘ Some <$> parseChunkedBody
+      else raise $ Some $ "Unknown transfer encoding " ++ to_string te
+    | _ =>
+      raise $ Some $ "Unknown transfer encoding " ++ to_string te
+    end
+  | _ :: _ :: _, [] =>
+    raise $ Some "Multiple Transfer-Encoding fields are not supported."
+  | [], _ =>
     match resolveContentLength fs with
     | inl err => raise (Some err)
     | inr (fs', None) => ret (fs', None)
