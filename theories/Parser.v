@@ -254,30 +254,81 @@ Definition parseChunkedBody : parser string :=
     (fun e => parseChunk;; raise e).
 
 (** https://httpwg.org/http-core/draft-ietf-httpbis-messaging-latest.html#rfc.section.6 *)
+Definition isFieldName {exp_} (n : field_name) (f : field_line exp_) : bool :=
+  (fold (String ∘ tolower) "" (field__name f) =?
+   fold (String ∘ tolower) "" n)%string.
+
 Definition findField {exp_} (n : field_name) (fs : list (field_line exp_))
   : option (exp_ field_value) :=
-  field__value <$> find (fun f => fold (String ∘ tolower) "" (field__name f) =?
-                             fold (String ∘ tolower) "" n) fs.
+  field__value <$> find (isFieldName n) fs.
+
+Definition findFields {exp_} (n : field_name) (fs : list (field_line exp_))
+  : list (exp_ field_value) :=
+  List.map field__value (List.filter (isFieldName n) fs).
+
+Fixpoint replaceContentLength (seen : bool) (v : field_value)
+  (fs : list (field_line id)) : list (field_line id) :=
+  match fs with
+  | [] => []
+  | f :: fs' =>
+    if isFieldName "Content-Length" f
+    then if seen
+         then replaceContentLength true v fs'
+         else Field "Content-Length" v :: replaceContentLength true v fs'
+    else f :: replaceContentLength seen v fs'
+  end.
+
+Definition parseDec1 : parser N :=
+  guard isdigit peek;;
+  parseDec.
+
+Definition parseContentLengthValue : parser (list N) :=
+  parseOWS;;
+  ns <- parseCSV parseDec1;;
+  parseOWS;;
+  ret ns.
+
+Fixpoint collectContentLengths (cls : list field_value) : option (list N) :=
+  match cls with
+  | [] => Some []
+  | v :: cls' =>
+    match parse parseContentLengthValue v, collectContentLengths cls' with
+    | inr (ns, ""), Some ns' => Some (List.app ns ns')
+    | _, _ => None
+    end
+  end.
+
+Definition resolveContentLength (fs : list (field_line id))
+  : string + (list (field_line id) * option N) :=
+  let cls : list field_value := findFields "Content-Length" fs in
+  match cls with
+  | [] => inr (fs, None)
+  | _ :: _ =>
+    match collectContentLengths cls with
+    | Some (n :: rest) =>
+      if List.forallb (N.eqb n) rest
+      then inr (replaceContentLength false (N_to_string n) fs, Some n)
+      else inl "Conflicting Content-Length."%string
+    | _ =>
+      inl "Content-Length not a number."%string
+    end
+  end.
 
 Definition parseBody (fs : list (field_line id))
-  : parser (option message_body) :=
+  : parser (list (field_line id) * option message_body) :=
   match findField "Transfer-Encoding" fs with
   | Some te =>
     if fold (String ∘ tolower) "" (te : field_value) =? "chunked"
-    then Some <$> parseChunkedBody
+    then pair fs ∘ Some <$> parseChunkedBody
     else raise $ Some $ "Unknown transfer encoding "
                ++ to_string (te : field_value)
   | None =>
-    match findField "Content-Length" fs with
-    | Some v =>
-      match parse parseDec v with
-      | inl _
-      | inr (_, String _ _) => raise $ Some "Content-Length not a number."
-      | inr (n, "") => Some ∘ string_of_list_ascii <$>
-                           manyN (N.to_nat n) anyToken
-      end
-    | None =>
-      ret None
+    match resolveContentLength fs with
+    | inl err => raise (Some err)
+    | inr (fs', None) => ret (fs', None)
+    | inr (fs', Some n) =>
+      pair fs' ∘ Some ∘ string_of_list_ascii <$>
+           manyN (N.to_nat n) anyToken
     end
   end%string.
 
@@ -287,20 +338,24 @@ Definition parseRequest : parser (http_request id) :=
   parseCRLF;;
   f <- parseFieldLines;;
   parseCRLF;;
-  b <- parseBody f;;
-  ret (Request l f b).
+  '(f', b) <- parseBody f;;
+  ret (Request l f' b).
 
 Definition parseResponse : parser (http_response id) :=
   l <- parseStatusLine;;
   parseCRLF;;
   f <- parseFieldLines;;
   parseCRLF;;
-  b <-
+  '(f', b) <-
   match status__code l with
-  | 204 | 304 => ret None
+  | 204 | 304 =>
+    match resolveContentLength f with
+    | inl err => raise (Some err)
+    | inr (f', _) => ret (f', None)
+    end
   | _ => parseBody f
   end;;
-  ret (Response l f b).
+  ret (Response l f' b).
 
 Definition parseJres : parser IR :=
   encode <$> parseResponse.
