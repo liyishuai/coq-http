@@ -237,10 +237,10 @@ Definition parseLastChunk : parser unit :=
   parseCRLF.
 
 Definition parseChunk : parser string :=
-  n <- guard (negb ∘ Nat.eqb O) (N.to_nat <$> parseHex);;
+  n <- guard (negb ∘ N.eqb 0%N) parseHex;;
   maybe parseChunkExt;;
   parseCRLF;;
-  cs <- manyN n anyToken;;
+  cs <- takeN n;;
   parseCRLF;;
   ret (string_of_list_ascii cs).
 
@@ -341,8 +341,7 @@ Definition parseBody (fs : list (field_line id))
     | inl err => raise (Some err)
     | inr (fs', None) => ret (fs', None)
     | inr (fs', Some n) =>
-      pair fs' ∘ Some ∘ string_of_list_ascii <$>
-           manyN (N.to_nat n) anyToken
+      pair fs' ∘ Some ∘ string_of_list_ascii <$> takeN n
     end
   end%string.
 

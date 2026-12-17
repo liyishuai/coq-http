@@ -192,6 +192,20 @@ Goal parse parseResponse ("HTTP/1.1 200 OK"
      = inl (Some "Multiple Transfer-Encoding fields are not supported.").
 Proof. reflexivity. Qed.
 
+(** Large Content-Length and chunk size return incomplete (None) without unary nat blowup *)
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Content-Length: 999999999999"
+                            ++ CRLF ++ CRLF ++ "short")
+     = inl None.
+Proof. reflexivity. Qed.
+
+Goal parse parseResponse ("HTTP/1.1 200 OK"
+                            ++ CRLF ++ "Transfer-Encoding: chunked"
+                            ++ CRLF ++ CRLF
+                            ++ "ffffffffffff" ++ CRLF ++ "short")
+     = inl None.
+Proof. reflexivity. Qed.
+
 Example line1 : request_line :=
   RequestLine Method__GET (RequestTarget__Origin "index.html" None) (Version 1 1).
 
