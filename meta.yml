@@ -66,9 +66,10 @@ tested_rocq_opam_versions:
   - version: '9.1'
   - version: 'dev'
 action_appendix: |2-
-            export: 'OPAMWITHTEST'
+            export: 'OPAMWITHTEST OPAMSOLVERTIMEOUT'
           env:
             OPAMWITHTEST: true
+            OPAMSOLVERTIMEOUT: 300
 publications:
   - pub_title: >-
       From C to Interaction Trees:
