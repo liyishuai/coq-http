@@ -35,9 +35,10 @@ jobs:
         with:
           opam_file: 'coq-http.opam'
           custom_image: ${{ matrix.image }}
-          export: 'OPAMWITHTEST'
+          export: 'OPAMWITHTEST OPAMSOLVERTIMEOUT'
         env:
           OPAMWITHTEST: true
+          OPAMSOLVERTIMEOUT: 300
 
 # See also:
 # https://github.com/coq-community/docker-coq-action#readme
