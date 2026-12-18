@@ -165,7 +165,7 @@ Definition instantiate_observe {E A} `{Is__stE E} (e : observeE A)
 
 Definition unifier' {E R} `{Is__stE E} (m : itree oE R)
   : Monads.stateT unify_state (itree E) R :=
-  interp (fun _ e =>
+  interp (fun _ (e : oE _) =>
             match e with
             | (||ue|)  => instantiate_unify   ue
             | (||||oe) => instantiate_observe oe

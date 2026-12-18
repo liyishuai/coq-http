@@ -59,7 +59,7 @@ Definition gen_line (ss : server_state exp) : IO request_line :=
   ret (RequestLine m (RequestTarget__Origin p None) (Version 1 1)).
 
 Definition find_etag (tr : traceT) : IO jexp :=
-  tags <- io_or (ret $ findpath (this@"fields"@"ETag") id tr) (ret []);;
+  tags <- io_or (ret $ findpath ((this@"fields")@"ETag") id tr) (ret []);;
   io_choose_ (ret $ Jexp__Object []) tags.
 
 Definition gen_condition (tr : traceT) : IO jexp :=
