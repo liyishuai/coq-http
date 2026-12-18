@@ -219,7 +219,7 @@ Example xreq1 : jexp :=
   xencode line1 +
   jkv "fields"
       (host_localhost +
-       jkv "If-Match" (Jexp__Ref 30 (this @ "fields" @ "ETag") id)).
+       jkv "If-Match" (Jexp__Ref 30 ((this @ "fields") @ "ETag") id)).
 
 (* Compute xreq1. *)
 
@@ -239,7 +239,7 @@ Notation object := Jexp__Object.
 Example xreq2' : jexp :=
   jobj "method" "takeOrder" +
   jobj "user" 2 +
-  jkv "order" (Jexp__Ref 30 (this @ "orders" # 2 @ "ID") id).
+  jkv "order" (Jexp__Ref 30 (((this @ "orders") # 2) @ "ID") id).
 
 Compute xreq2'.
 

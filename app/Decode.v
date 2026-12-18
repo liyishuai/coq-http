@@ -51,9 +51,9 @@ Instance JDecode__Response : JDecode (swap_response id) :=
     match c with
     | 200 =>
       Response__ListAccount <$> dpath' decode__list "accounts" j <|>
-      Response__ListOrders  <$> dpath' decode__list "orders"   j <|>
-      Response__Account     <$> decode j                       <|>
-      Response__Order       <$> decode j
+      (Response__ListOrders  <$> dpath' decode__list "orders"   j <|>
+       (Response__Account     <$> decode j                       <|>
+        Response__Order       <$> decode j))
     | 204 => ret Response__NoContent
     | 400 => ret Response__BadRequest
     | 402 => ret Response__InsufficientFund

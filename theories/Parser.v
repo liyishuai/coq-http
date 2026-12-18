@@ -99,7 +99,7 @@ Definition parseFieldVchar : parser ascii :=
   satisfy $ fun a => isvchar a ||| isobstext a.
 
 Definition parseFieldValue : parser field_value :=
-  string_of_list_ascii <$> (many $ parseSP <|> parseHTAB <|> parseFieldVchar).
+  string_of_list_ascii <$> (many $ parseSP <|> (parseHTAB <|> parseFieldVchar)).
 
 (** https://httpwg.org/http-core/draft-ietf-httpbis-semantics-latest.html#rfc.section.5.7.2 *)
 Definition istchar (a : ascii) : bool :=
@@ -125,7 +125,7 @@ Definition parseQdtext : parser string :=
 
 Definition parseQuotedPair : parser string :=
   liftA2 String (expect "\"%char) $
-         flip String "" <$> (parseHTAB <|> parseSP <|> satisfy isvchar).
+         flip String "" <$> (parseHTAB <|> (parseSP <|> satisfy isvchar)).
 
 Definition parseQuotedString : parser string :=
   liftA2 String parseDQUOTE $
@@ -173,9 +173,9 @@ Definition parseMethod : parser request_method :=
 
 Definition parseTarget : parser request_target :=
   liftA2 RequestTarget__Origin parseAbsolutePath parseQuery <|>
-  RequestTarget__Absolute <$> parseAbsoluteURI <|>
-  RequestTarget__Authority <$> parseAuthority <|>
-  firstExpect "*"%char (ret RequestTarget__Asterisk).
+  (RequestTarget__Absolute <$> parseAbsoluteURI <|>
+   (RequestTarget__Authority <$> parseAuthority <|>
+    firstExpect "*"%char (ret RequestTarget__Asterisk))).
 
 Definition parseRequestLine : parser request_line :=
   liftA2 RequestLine parseMethod (parseSP;; parseTarget) <*>
@@ -191,8 +191,8 @@ Definition parseStatusCode : parser status_code :=
 
 Definition parsePhrase : parser (option reason_phrase) :=
   maybe $ string_of_list_ascii
-        <$> many1 (parseHTAB <|> parseSP
-                             <|> satisfy (fun a => isvchar a ||| isobstext a)).
+        <$> many1 (parseHTAB <|> (parseSP
+                             <|> satisfy (fun a => isvchar a ||| isobstext a))).
 
 Definition parseStatusLine : parser status_line :=
   liftA2 Status parseVersion (parseSP;; parseStatusCode)

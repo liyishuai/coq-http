@@ -34,9 +34,9 @@ Instance JDecode__URI : JDecode absolute_uri :=
 #[global]
 Instance JDecode__RequestTarget : JDecode request_target :=
   fun j => dpath' decode__origin "origin" j <|>
-        RequestTarget__Absolute  <$> dpath "absolute"  j <|>
-        RequestTarget__Authority <$> dpath "authority" j <|>
-        inr RequestTarget__Asterisk.
+        (RequestTarget__Absolute  <$> dpath "absolute"  j <|>
+         (RequestTarget__Authority <$> dpath "authority" j <|>
+          inr RequestTarget__Asterisk)).
 
 Definition decode__version : JDecode http_version :=
   fun j => liftA2 Version (dpath "major" j) (dpath "minor" j).

@@ -84,19 +84,19 @@ Definition dualize {E R} `{Is__oE E} (e : netE R) :=
 
 Definition observer' {E R} `{Is__oE E} (m : itree nE R) : itree E R :=
   interp
-    (fun _ e =>
+    (fun _ (e : nE _) =>
        match e with
        | (se|) => dualize se
        | (|ne|) =>
-         match ne in nondetE R return _ R with
+         match ne in nondetE R return itree E R with
          | Or => trigger Decide
          end
        | (||le|) =>
-         match le in logE R return _ R with
+         match le in logE R return itree E R with
          | Log str => embed Log ("SMI: " ++ str)%string
          end
        | (|||se) =>
-         match se in symE _ R return _ R with
+         match se in symE _ R return itree E R with
          | Sym__NewBody => trigger Unify__FreshBody
          | Sym__NewETag => trigger Unify__FreshETag
          | Sym__Decide x => b <- trigger Decide;;
