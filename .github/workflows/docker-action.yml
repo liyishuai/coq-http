@@ -35,6 +35,11 @@ jobs:
         with:
           opam_file: 'coq-http.opam'
           custom_image: ${{ matrix.image }}
+          before_install: |
+            startGroup "Setup and print opam config"
+              opam unpin -n dune || true
+              opam config list; opam repo list; opam list
+            endGroup
           export: 'OPAMWITHTEST OPAMSOLVERTIMEOUT'
         env:
           OPAMWITHTEST: true

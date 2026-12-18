@@ -66,6 +66,11 @@ tested_rocq_opam_versions:
   - version: '9.1'
   - version: 'dev'
 action_appendix: |2-
+            before_install: |
+              startGroup "Setup and print opam config"
+                opam unpin -n dune || true
+                opam config list; opam repo list; opam list
+              endGroup
             export: 'OPAMWITHTEST OPAMSOLVERTIMEOUT'
           env:
             OPAMWITHTEST: true
